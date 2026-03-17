@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>🦘 Super Planner AU</title>
+<meta name="description" content="Australian superannuation & retirement planner — track super, savings, properties and monthly income."/>
+<meta name="theme-color" content="#08090d" id="themeMetaColor"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Super Planner"/>
+<link rel="manifest" id="pwaManifest"/>
+<script>
+// Inline manifest (no separate file needed)
+const manifestData = {
+  name: "Super Planner AU",
+  short_name: "Super Planner",
+  description: "Australian super & retirement planner",
+  start_url: "./",
+  display: "standalone",
+  background_color: "#08090d",
+  theme_color: "#08090d",
+  orientation: "portrait-primary",
+  icons: [
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%2308090d'/><text y='130' x='96' text-anchor='middle' font-size='110'>🦘</text></svg>", sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%2308090d'/><text y='360' x='256' text-anchor='middle' font-size='300'>🦘</text></svg>", sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+  ]
+};
+const blob = new Blob([JSON.stringify(manifestData)], {type:"application/json"});
+document.getElementById("pwaManifest").href = URL.createObjectURL(blob);
+
+// Service worker for offline support
+if("serviceWorker" in navigator) {
+  const swCode = `
+    const CACHE = "super-planner-v1";
+    self.addEventListener("install", e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./"])));
+      self.skipWaiting();
+    });
+    self.addEventListener("activate", e => {
+      e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));
+      self.clients.claim();
+    });
+    self.addEventListener("fetch", e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+        const clone = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, clone));
+        return res;
+      }).catch(() => caches.match("./")))
+    );
+  });`;
+  const swBlob = new Blob([swCode], {type:"application/javascript"});
+  navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(()=>{});
+}
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Helvetica Neue',Arial,sans-serif;min-height:100vh;transition:background .3s,color .3s;}
+input,select,textarea,button{font-family:inherit;}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;}
+body.dark{background:#08090d;color:#f0f2ff;}
+body.light{background:#f4f6fb;color:#0d0f1a;}
+body.dark  { --ac:#00f5c4; --acB:#7c3aed; --acC:#f0ff44; --red:#ff4d6d; --grn:#00f5c4; --amb:#ffb830; }
+body.light { --ac:#0099a8; --acB:#6d28d9; --acC:#84800a; --red:#e02848; --grn:#009977; --amb:#c47c00; }
+.header{padding:22px 24px 18px;border-bottom:1px solid;position:relative;overflow:hidden;}
+body.dark .header{border-color:#1e2235;} body.light .header{border-color:#e2e6f0;}
+.hinner{max-width:1100px;margin:0 auto;position:relative;}
+.brand{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--ac),var(--acB));display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+h1{font-size:clamp(18px,4vw,26px);font-weight:800;letter-spacing:-.02em;line-height:1.2;margin-bottom:5px;}
+.gt{background:linear-gradient(90deg,var(--ac),var(--acB));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;}
+.fpct{font-family:monospace;font-size:13px;font-weight:500;color:var(--ac);}
+.ptrack{border-radius:999px;height:6px;overflow:hidden;margin-top:16px;}
+body.dark .ptrack{background:#2e3350;} body.light .ptrack{background:#e8ecf5;}
+.pfill{height:100%;background:linear-gradient(90deg,var(--acB),var(--ac));border-radius:999px;transition:width .6s;}
+.plbls{display:flex;justify-content:space-between;margin-top:4px;font-size:10px;}
+.tabsbar{border-bottom:1px solid;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+body.dark .tabsbar{background:#0f1117;border-color:#1e2235;} body.light .tabsbar{background:#fff;border-color:#e2e6f0;}
+.tinner{max-width:1100px;margin:0 auto;display:flex;}
+.tb{background:none;border:none;cursor:pointer;padding:13px 18px;font-size:13px;font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;transition:color .2s;}
+body.dark .tb{color:#5a6080;} body.light .tb{color:#7a829e;}
+body.dark .tb.on{color:#00f5c4;border-bottom-color:#00f5c4;font-weight:700;}
+body.light .tb.on{color:#0099a8;border-bottom-color:#0099a8;font-weight:700;}
+.content{max-width:1100px;margin:0 auto;padding:22px 16px 60px;}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.s2{grid-column:1/-1;}
+@media(max-width:640px){
+  .g2,.g3,.g4{grid-template-columns:1fr;} .g4{grid-template-columns:1fr 1fr;}
+  .tb{padding:11px 7px;font-size:10px;} .header{padding:14px 12px;} h1{font-size:18px;}
+}
+.card{border:1px solid;border-radius:16px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden;}
+body.dark .card{background:#13151e;border-color:#1e2235;} body.light .card{background:#fff;border-color:#e2e6f0;box-shadow:0 2px 10px rgba(0,0,0,.06);}
+.cbar{position:absolute;top:0;left:0;right:0;height:2px;}
+.ct{background:linear-gradient(90deg,transparent,var(--ac),transparent);}
+.cv{background:linear-gradient(90deg,transparent,var(--acB),transparent);}
+.cl{background:linear-gradient(90deg,transparent,var(--acC),transparent);}
+.lbl{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px;}
+body.dark .lbl{color:#5a6080;} body.light .lbl{color:#7a829e;}
+.muted{} body.dark .muted{color:#5a6080;} body.light .muted{color:#7a829e;}
+.fld{margin-bottom:14px;}
+.iw{display:flex;align-items:center;border:1px solid;border-radius:10px;overflow:hidden;}
+body.dark .iw{border-color:#1e2235;background:#0f1117;} body.light .iw{border-color:#e2e6f0;background:#fff;}
+.iw:focus-within{border-color:var(--ac) !important;}
+.ipfx{padding:11px 12px;border-right:1px solid;font-size:13px;font-weight:800;flex-shrink:0;}
+body.dark .ipfx{color:#00f5c4;background:rgba(46,51,80,.8);border-color:#1e2235;}
+body.light .ipfx{color:#0099a8;background:#e8ecf5;border-color:#e2e6f0;}
+.isfx{padding:11px 10px;font-size:11px;flex-shrink:0;white-space:nowrap;}
+body.dark .isfx{color:#5a6080;} body.light .isfx{color:#7a829e;}
+input[type=text]{flex:1;background:transparent;border:none;outline:none;font-size:16px;font-weight:600;padding:11px 12px;min-width:0;}
+body.dark input[type=text]{color:#f0f2ff;} body.light input[type=text]{color:#0d0f1a;}
+.hint{font-size:10px;margin-top:4px;line-height:1.4;}
+body.dark .hint{color:#5a6080;} body.light .hint{color:#7a829e;}
+textarea{width:100%;border:1px solid;border-radius:10px;padding:10px 12px;font-size:13px;outline:none;resize:vertical;min-height:75px;line-height:1.5;}
+body.dark textarea{background:#0f1117;border-color:#1e2235;color:#f0f2ff;}
+body.light textarea{background:#fff;border-color:#e2e6f0;color:#0d0f1a;}
+textarea:focus{border-color:var(--ac) !important;}
+select{border:1px solid;border-radius:8px;padding:7px 9px;font-size:13px;outline:none;cursor:pointer;-webkit-appearance:none;}
+body.dark select{background:#0f1117;border-color:#1e2235;color:#f0f2ff;}
+body.light select{background:#fff;border-color:#e2e6f0;color:#0d0f1a;}
+body.dark select option{background:#13151e;color:#f0f2ff;}
+body.light select option{background:#fff;color:#0d0f1a;}
+.btn{border:none;border-radius:8px;padding:9px 15px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;}
+.bg2{background:linear-gradient(135deg,var(--ac),var(--acB));}
+body.dark .bg2{color:#08090d;} body.light .bg2{color:#fff;}
+.bo2{background:transparent;border:1px solid;}
+body.dark .bo2{border-color:#2a3050;color:#f0f2ff;} body.light .bo2{border-color:#c8d0e8;color:#0d0f1a;}
+.bdel{background:transparent;border:1px solid rgba(220,40,60,.4);color:var(--red);}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:4px 11px;font-size:11px;font-weight:700;border:1px solid;}
+.pg{background:rgba(0,180,130,.1);border-color:rgba(0,180,130,.35);color:var(--grn);}
+.pa{background:rgba(200,130,.1);border-color:rgba(200,130,0,.35);color:var(--amb);}
+.pr{background:rgba(220,40,60,.1);border-color:rgba(220,40,60,.35);color:var(--red);}
+.pt{background:rgba(0,180,200,.1);border-color:rgba(0,180,200,.35);color:var(--ac);}
+.pv{background:rgba(100,40,200,.1);border-color:rgba(100,40,200,.35);color:var(--acB);}
+.pl{background:rgba(160,160,0,.1);border-color:rgba(160,160,0,.35);color:var(--acC);}
+.ir{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:12px;gap:8px;}
+.irt{border-top:1px solid;padding-top:8px;margin-bottom:0;}
+body.dark .irt{border-color:#1e2235;} body.light .irt{border-color:#e2e6f0;}
+.sbox{border-radius:10px;padding:12px;border:1px solid;}
+body.dark .sbox{background:#0f1117;border-color:#1e2235;} body.light .sbox{background:#f4f6fb;border-color:#e2e6f0;}
+.stbox{border:1px solid;border-radius:10px;padding:10px 14px;text-align:center;}
+body.dark .stbox{background:#0f1117;border-color:#1e2235;} body.light .stbox{background:#f4f6fb;border-color:#e2e6f0;}
+.pbw{margin-bottom:14px;} .pbr{display:flex;justify-content:space-between;margin-bottom:5px;font-size:12px;}
+.pbt{border-radius:999px;height:5px;overflow:hidden;}
+body.dark .pbt{background:#2e3350;} body.light .pbt{background:#e8ecf5;}
+.pbf{height:100%;border-radius:999px;}
+.mnav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.hrow2{border:1px solid;border-radius:12px;padding:12px 14px;cursor:pointer;margin-bottom:8px;}
+body.dark .hrow2{background:#13151e;border-color:#1e2235;} body.light .hrow2{background:#fff;border-color:#e2e6f0;}
+.hrow2.isopen{border-radius:12px 12px 0 0;margin-bottom:0;}
+.hep{border:1px solid;border-top:none;border-radius:0 0 12px 12px;padding:16px;margin-bottom:8px;}
+body.dark .hep{background:#0f1117;border-color:rgba(124,58,237,.3);}
+body.light .hep{background:#f8f9ff;border-color:rgba(109,40,217,.25);}
+.tgl{position:relative;width:52px;height:28px;border-radius:999px;border:1.5px solid;cursor:pointer;flex-shrink:0;display:inline-block;}
+body.dark .tgl{background:#1e2235;border-color:#2a3050;} body.light .tgl{background:#e2e6f0;border-color:#c8d0e8;}
+.tglthumb{position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:var(--ac);transition:left .3s;}
+.tglic{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;}
+.fnav{max-width:1100px;margin:0 auto;padding:4px 16px 40px;display:flex;justify-content:space-between;align-items:center;}
+.dots{display:flex;gap:6px;align-items:center;}
+.dot{height:6px;border-radius:999px;cursor:pointer;transition:all .25s;}
+.proprow{display:flex;justify-content:space-between;align-items:center;padding:11px 13px;border:1px solid;border-radius:10px;margin-bottom:8px;gap:10px;}
+body.dark .proprow{background:#0f1117;border-color:#1e2235;} body.light .proprow{background:#f8f9fb;border-color:#e2e6f0;}
+.propform{border:1px solid;border-radius:12px;padding:16px;margin-top:4px;margin-bottom:14px;}
+body.dark .propform{background:#0f1117;border-color:#2a3050;}
+body.light .propform{background:#f0f3ff;border-color:#c8d0e8;}
+.cw{width:100%;overflow:hidden;}
+</style>
+</head>
+<body class="dark">
+<div id="app"></div>
+<script>
+const now=new Date();
+const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mk=(y,m)=>`${y}-${String(m+1).padStart(2,"0")}`;
+const ml=k=>{const[y,m]=k.split("-");return`${MN[+m-1]} ${y}`;};
+const todayKey=mk(now.getFullYear(),now.getMonth());
+const SG=0.115;
+const fmt=v=>new Intl.NumberFormat("en-AU",{style:"currency",currency:"AUD",maximumFractionDigits:0}).format(v);
+const fs=v=>v>=1e6?`$${(v/1e6).toFixed(2)}M`:v>=1000?`$${(v/1e3).toFixed(0)}K`:`$${Math.round(v)}`;
+const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(_){return d;}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(_){}};
+const defM=()=>({grossIncome:7083,expenses:3200,extraSuper:200,extras:[],notes:""});
+
+// PWA install prompt
+let _deferredInstall = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _deferredInstall = e; render(); });
+window.addEventListener("appinstalled", () => { _deferredInstall = null; render(); });
+
+const S={
+  dark:true,tab:0,sel:{y:now.getFullYear(),m:now.getMonth()},editKey:null,
+  newEName:"",newEAmt:"",
+  age:26,salary:85000,superBal:22000,savingsBal:15000,
+  retireAge:60,lifespan:90,monthlySpend:4500,superReturn:7.5,savRet:4.5,inflation:2.5,
+  properties:[],showPropForm:false,editPropId:null,
+  propForm:{name:"My Home",value:750000,mortgage:500000,rate:6.2,years:25,isOwner:true},
+  history:{[todayKey]:defM()}
+};
+
+// Load persisted data
+const _p=ld("spu4-profile",null);
+if(_p){const{history:_h,properties:_pr,...rest}=_p;Object.assign(S,rest);}
+const _h=ld("spu4-history",null);if(_h)S.history=_h;
+const _pr=ld("spu4-props",null);if(_pr)S.properties=_pr;
+
+const saveP=()=>sv("spu4-profile",{age:S.age,salary:S.salary,superBal:S.superBal,savingsBal:S.savingsBal,retireAge:S.retireAge,lifespan:S.lifespan,monthlySpend:S.monthlySpend,superReturn:S.superReturn,savRet:S.savRet,inflation:S.inflation,dark:S.dark});
+const saveH=()=>sv("spu4-history",S.history);
+const savePr=()=>sv("spu4-props",S.properties);
+
+// Theme colours
+const T=()=>S.dark?{
+  ac:"#00f5c4",acB:"#7c3aed",acC:"#f0ff44",red:"#ff4d6d",grn:"#00f5c4",amb:"#ffb830",
+  text:"#f0f2ff",muted:"#5a6080",card:"#13151e",surf:"#0f1117",dim:"#2e3350",bdr:"#1e2235",cg:"#1e2235"
+}:{
+  ac:"#0099a8",acB:"#6d28d9",acC:"#84800a",red:"#e02848",grn:"#009977",amb:"#c47c00",
+  text:"#0d0f1a",muted:"#7a829e",card:"#ffffff",surf:"#ffffff",dim:"#e8ecf5",bdr:"#e2e6f0",cg:"#e8ecf5"
+};
+
+// Property monthly repayment
+const propMo=p=>{const r=p.rate/100/12,n=p.years*12;return r>0?p.mortgage*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1):n>0?p.mortgage/n:0;};
+
+// Core calculations
+function calc(){
+  const{age,salary,superBal,savingsBal,retireAge,lifespan,monthlySpend,superReturn,savRet,inflation,history,properties}=S;
+  const yrs=retireAge-age,yrsRet=lifespan-retireAge;
+  const mr=superReturn/100/12,sr=savRet/100/12;
+  const real=((1+superReturn/100)/(1+inflation/100)-1)*100,realMr=real/100/12;
+  const sgC=salary*SG/12;
+
+  // Property totals
+  let propVal=0,propDebt=0,propEq=0,propMoPay=0;
+  properties.forEach(p=>{propVal+=p.value;propDebt+=p.mortgage;propEq+=Math.max(0,p.value-p.mortgage);propMoPay+=propMo(p);});
+
+  // Avg monthly income/savings
+  const keys=Object.keys(history);
+  const avg=f=>keys.length?keys.reduce((s,k)=>s+(history[k][f]||0),0)/keys.length:0;
+  const aI=avg("grossIncome")||7083,aE=avg("expenses")||3200,aXS=avg("extraSuper")||200;
+  const aXT=keys.length?keys.reduce((s,k)=>s+(history[k].extras||[]).reduce((a,e)=>a+e.amount,0),0)/keys.length:0;
+  const aSav=Math.max(0,aI-aE)+aXT,aSuperMo=sgC+aXS;
+
+  // Projections
+  const projSuper=superBal*Math.pow(1+superReturn/100,yrs)+(mr>0?aSuperMo*((Math.pow(1+mr,yrs*12)-1)/mr):aSuperMo*yrs*12);
+  const projSav=savingsBal*Math.pow(1+savRet/100,yrs)+(sr>0?aSav*((Math.pow(1+sr,yrs*12)-1)/sr):aSav*yrs*12);
+  const propGr=0.04;
+  const projPropEq=properties.reduce((sum,p)=>{
+    const fv=p.value*Math.pow(1+propGr,yrs);
+    const r=p.rate/100/12,n=p.years*12,mo=propMo(p);
+    let rem=p.mortgage;
+    for(let i=0;i<Math.min(yrs*12,n);i++){const int=rem*(r||0);rem=Math.max(0,rem-(mo-int));}
+    return sum+Math.max(0,fv-rem);
+  },0);
+  const projTotal=projSuper+projSav+projPropEq;
+
+  const req=realMr>0?monthlySpend*((1-Math.pow(1+realMr,-yrsRet*12))/realMr):monthlySpend*12*yrsRet;
+  const funded=req>0?projTotal/req:1;
+  const onTrack=funded>=1;
+  const extraNeeded=!onTrack&&mr>0?(req-projTotal)/((Math.pow(1+mr,yrs*12)-1)/mr):0;
+
+  // Chart
+  const chart=[];let sBal=superBal,vBal=savingsBal;
+  for(let yr=0;yr<=yrs+yrsRet;yr++){
+    const a=age+yr;
+    if(a<retireAge){sBal=sBal*(1+superReturn/100)+aSuperMo*12;vBal=vBal*(1+savRet/100)+aSav*12;}
+    else{const tot=sBal+vBal,sp=tot>0?sBal/tot:0.7;sBal=Math.max(0,sBal*(1+real/100)-monthlySpend*12*sp);vBal=Math.max(0,vBal*(1+real/100)-monthlySpend*12*(1-sp));}
+    chart.push({age:a,sup:Math.round(sBal),sav:Math.round(vBal)});
+  }
+  const trend=Object.keys(history).sort().map(k=>{
+    const d=history[k],i2=d.grossIncome||0,e2=d.expenses||0;
+    return{label:ml(k),income:i2,expenses:e2,savings:Math.max(0,i2-e2)+(d.extras||[]).reduce((a,e)=>a+e.amount,0)};
+  });
+
+  const curKey=mk(S.sel.y,S.sel.m),cd=history[curKey]||defM();
+  const sur=Math.max(0,cd.grossIncome-cd.expenses),xt=(cd.extras||[]).reduce((s,e)=>s+e.amount,0),ts=sur+xt;
+  return{yrs,yrsRet,projSuper,projSav,projTotal,projPropEq,req,funded,onTrack,extraNeeded,chart,real,aSav,aSuperMo,trend,sgC,cd,sur,xt,ts,propVal,propDebt,propEq,propMoPay,totalWealth:superBal+savingsBal+propEq};
+}
+
+// Helper builders
+const lbl=t=>`<div class="lbl">${t}</div>`;
+const hint=t=>`<div class="hint muted">${t}</div>`;
+const ir=(l,v,vc,bold,top)=>`<div class="ir${top?" irt":""}"><span class="muted" style="flex-shrink:0">${l}</span><span style="color:${vc||"inherit"};font-weight:${bold?700:500};text-align:right">${v}</span></div>`;
+const pbar=(l,v,col)=>`<div class="pbw"><div class="pbr"><span class="muted">${l}</span><span style="font-weight:700;color:${col}">${Math.round(Math.min(999,v))}%</span></div><div class="pbt"><div class="pbf" style="width:${Math.min(100,v)}%;background:${col}"></div></div></div>`;
+
+function field(lbl_,val,pfx,sfx,hint_,onchg){
+  return`<div class="fld">${lbl(lbl_)}<div class="iw">${pfx?`<span class="ipfx">${pfx}</span>`:""}<input type="text" inputmode="decimal" value="${val}" onchange="${onchg}" onfocus="this.select()"/>${sfx?`<span class="isfx">${sfx}</span>`:""}</div>${hint_?hint(hint_):""}</div>`;
+}
+function fP(l,v,pfx,sfx,h,key){return field(l,v,pfx,sfx,h,`S.${key}=parseFloat(this.value)||0;saveP();render()`);}
+function fM(l,v,pfx,sfx,h,key){return field(l,v,pfx,sfx,h,`uM('${key}',parseFloat(this.value)||0)`);}
+function fH(l,v,pfx,sfx,k,key){return field(l,v,pfx,sfx,null,`uH('${k}','${key}',parseFloat(this.value)||0)`);}
+
+function svgLine(data,W,H,series){
+  const t=T(),pad=44,pw=W-50,ph=H-32;
+  const maxV=Math.max(...series.flatMap(s=>data.map(d=>d[s.k]||0)),1)*1.1;
+  let o="";
+  for(let i=0;i<=4;i++){const y=H-32-(i/4)*ph;o+=`<line x1="${pad}" y1="${y}" x2="${W}" y2="${y}" stroke="${t.cg}" stroke-width="0.5"/><text x="${pad-3}" y="${y+4}" text-anchor="end" font-size="8" fill="${t.muted}">${fs(maxV*i/4)}</text>`;}
+  const step=Math.ceil(data.length/7);
+  data.forEach((d,i)=>{if(i%step===0){const x=pad+i*pw/(data.length-1||1);o+=`<text x="${x}" y="${H-8}" text-anchor="middle" font-size="8" fill="${t.muted}">${d.age||d.label||""}</text>`;}});
+  series.forEach(s=>{
+    const pts=data.map((d,i)=>`${pad+i*pw/(data.length-1||1)},${H-32-Math.min((d[s.k]||0)/maxV,1)*ph}`).join(" ");
+    if(s.fill){o+=`<polygon points="${pad},${H-32} ${pts} ${pad+pw},${H-32}" fill="${s.c}" opacity="0.18"/>`;}
+    o+=`<polyline points="${pts}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round"/>`;
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${o}</svg>`;
+}
+
+// Property form save
+function savePropForm(){
+  const f=S.propForm;
+  if(!f.name||f.value<=0)return;
+  if(S.editPropId!==null){
+    const i=S.properties.findIndex(p=>p.id===S.editPropId);
+    if(i>=0)S.properties[i]={...S.properties[i],...f};
+  }else{
+    S.properties.push({...f,id:Date.now()});
+  }
+  S.showPropForm=false;S.editPropId=null;
+  S.propForm={name:"My Home",value:750000,mortgage:500000,rate:6.2,years:25,isOwner:true};
+  savePr();render();
+}
+function editProp(id){const p=S.properties.find(x=>x.id===id);if(p){S.editPropId=id;S.propForm={...p};S.showPropForm=true;render();}}
+function delProp(id){if(confirm("Remove this property?")){S.properties=S.properties.filter(p=>p.id!==id);savePr();render();}}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render(){
+  document.body.className=S.dark?"dark":"light";
+  // Sync PWA theme colour with dark/light mode
+  const mc=document.getElementById("themeMetaColor");
+  if(mc) mc.content=S.dark?"#08090d":"#f4f6fb";
+  const t=T(),C=calc();
+  const sc=C.onTrack?t.grn:C.funded>.75?t.amb:t.red;
+  const sl=C.onTrack?"On Track 🎯":C.funded>.75?"Nearly There":"Needs Work";
+  const fp=Math.min(100,Math.round(C.funded*100));
+  const curKey=mk(S.sel.y,S.sel.m);
+  const{y:pY,m:pM}=(()=>{let m=S.sel.m-1,y=S.sel.y;if(m<0){m=11;y--;}return{y,m};})();
+  const prevKey=mk(pY,pM);
+  const hKeys=Object.keys(S.history).sort((a,b)=>b.localeCompare(a));
+  const pillC=C.onTrack?"pg":C.funded>.75?"pa":"pr";
+  const TABS=["About You","Super & Goals","This Month","History","Dashboard"];
+
+  let h=`
+  <div class="header">
+    <div style="position:absolute;top:-60px;right:-60px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,${t.ac}12 0%,transparent 70%);pointer-events:none"></div>
+    <div class="hinner">
+      <div class="hrow">
+        <div>
+          <div class="brand">
+            <div class="logo">🦘</div>
+            <span style="font-size:10px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:${t.muted}">Super Planner AU</span>
+          </div>
+          <h1>Your future, <span class="gt">sorted.</span></h1>
+          <div style="font-size:12px;color:${t.muted}">Super + savings planner 🇦🇺 · ${hKeys.length} month${hKeys.length!==1?"s":""} logged</div>
+        </div>
+        <div class="hright">
+          <div style="display:flex;align-items:center;gap:10px">
+            <button class="tgl" onclick="S.dark=!S.dark;saveP();render()">
+              <span class="tglic" style="left:6px;opacity:${S.dark?.4:1}">☀️</span>
+              <span class="tglic" style="right:6px;opacity:${S.dark?1:.4}">🌙</span>
+              <div class="tglthumb" style="left:${S.dark?"calc(100% - 23px)":"3px"}"></div>
+            </button>
+            <span class="pill ${pillC}">${sl}</span>
+          </div>
+          <div class="fpct">${fp}% funded</div>
+        </div>
+      </div>
+      <div class="ptrack"><div class="pfill" style="width:${fp}%"></div></div>
+      <div class="plbls" style="color:${t.muted}"><span>$0</span><span>Target: ${fs(C.req)}</span></div>
+    </div>
+  </div>
+  <div class="tabsbar"><div class="tinner">${TABS.map((tb,i)=>`<button class="tb${S.tab===i?" on":""}" onclick="setTab(${i})">${tb}</button>`).join("")}</div></div>
+  <div class="content">`;
+
+  // ── TAB 0: About You ─────────────────────────────────────────────────────
+  if(S.tab===0){
+    h+=`<div class="g2">
+    <div class="card"><div class="cbar ct"></div>
+      ${lbl("👤 Personal Details")}
+      <div style="font-size:17px;font-weight:800;margin-bottom:18px">Tell us about yourself</div>
+      ${fP("Your Age",S.age,"","years old","",  "age")}
+      ${fP("Annual Salary (before tax)",S.salary,"$","","Used to calculate your SG contributions","salary")}
+    </div>
+    <div class="card"><div class="cbar cv"></div>
+      ${lbl("💰 Liquid Assets")}
+      <div style="font-size:17px;font-weight:800;margin-bottom:18px">Cash & investments</div>
+      ${fP("Super Balance",S.superBal,"$","","Check your MyGov or super fund app","superBal")}
+      ${fP("Savings / Investments",S.savingsBal,"$","","Outside super — ETFs, bank, shares","savingsBal")}
+    </div>
+
+    <div class="card s2">
+      ${lbl("🏠 Properties & Mortgages")}
+      <div style="font-size:17px;font-weight:800;margin-bottom:4px">Real estate portfolio</div>
+      <div style="font-size:12px;color:${t.muted};margin-bottom:16px">Property equity is included in your net worth and retirement projections (4% p.a. growth assumed).</div>
+
+      ${S.properties.length===0&&!S.showPropForm?`<div style="text-align:center;padding:16px 0;font-size:13px;color:${t.muted}">No properties added yet</div>`:""}
+      ${S.properties.map(p=>{
+        const eq=Math.max(0,p.value-p.mortgage),mo=propMo(p);
+        const lvr=p.value>0?Math.round(p.mortgage/p.value*100):0;
+        return`<div class="proprow">
+          <div style="min-width:0">
+            <div style="font-size:14px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              ${p.name}
+              <span class="pill ${p.isOwner?"pt":"pv"}" style="font-size:10px">${p.isOwner?"🏠 Home":"📈 Investment"}</span>
+              ${p.mortgage===0?`<span class="pill pg" style="font-size:10px">Owned outright</span>`:""}
+            </div>
+            <div style="font-size:11px;color:${t.muted}">Value ${fmt(p.value)} · Debt ${fmt(p.mortgage)} · Equity <strong style="color:${t.ac}">${fmt(eq)}</strong>${p.value>0?` · LVR ${lvr}%`:""}</div>
+            ${p.mortgage>0?`<div style="font-size:11px;color:${t.muted}">~${fmt(mo)}/mo · ${p.rate}% · ${p.years}yr remaining</div>`:""}
+          </div>
+          <div style="display:flex;gap:8px;flex-shrink:0">
+            <button class="btn bo2" style="padding:7px 11px" onclick="editProp(${p.id})">Edit</button>
+            <button class="btn bdel" style="padding:7px 11px" onclick="delProp(${p.id})">✕</button>
+          </div>
+        </div>`;
+      }).join("")}
+
+      ${S.showPropForm?`
+      <div class="propform">
+        <div style="font-size:14px;font-weight:700;margin-bottom:14px">${S.editPropId!==null?"✏️ Edit Property":"➕ Add Property"}</div>
+        <div class="g2">
+          <div class="fld">${lbl("Property Name / Label")}<div class="iw"><input type="text" value="${S.propForm.name.replace(/"/g,"&quot;")}" oninput="S.propForm.name=this.value" style="flex:1;padding:11px 12px;background:transparent;border:none;outline:none;font-size:14px;color:${t.text}"/></div></div>
+          ${field("Current Market Value",S.propForm.value,"$","","",`S.propForm.value=parseFloat(this.value)||0;render()`)}
+          ${field("Remaining Mortgage Balance",S.propForm.mortgage,"$","(0 if fully owned)","",`S.propForm.mortgage=parseFloat(this.value)||0;render()`)}
+          ${field("Interest Rate",S.propForm.rate,"","% p.a.","",`S.propForm.rate=parseFloat(this.value)||0;render()`)}
+          ${field("Remaining Loan Term",S.propForm.years,"","years","",`S.propForm.years=parseFloat(this.value)||0;render()`)}
+          <div class="fld">${lbl("Property Type")}
+            <select style="width:100%;padding:11px 12px" onchange="S.propForm.isOwner=this.value==='owner';render()">
+              <option value="owner"${S.propForm.isOwner?" selected":""}>🏠 Owner-occupied (home)</option>
+              <option value="invest"${!S.propForm.isOwner?" selected":""}>📈 Investment property</option>
+            </select>
+          </div>
+        </div>
+        <div style="background:${t.ac}0d;border:1px solid ${t.ac}35;border-radius:10px;padding:12px;margin-bottom:14px">
+          ${ir("Current equity",fmt(Math.max(0,S.propForm.value-S.propForm.mortgage)),t.ac,true)}
+          ${S.propForm.mortgage>0?ir("Est. monthly repayment",`${fmt(propMo(S.propForm))}/mo`,t.acB):ir("Fully owned","No repayments 🎉",t.grn)}
+          ${ir("LVR (loan-to-value ratio)",`${S.propForm.value>0?Math.round(S.propForm.mortgage/S.propForm.value*100):0}%`,S.propForm.mortgage/Math.max(1,S.propForm.value)>.8?t.red:t.grn)}
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn bo2" onclick="S.showPropForm=false;S.editPropId=null;render()">Cancel</button>
+          <button class="btn bg2" onclick="savePropForm()">Save Property</button>
+        </div>
+      </div>`:`
+      <button class="btn bg2" style="width:100%;margin-top:4px" onclick="S.showPropForm=true;S.editPropId=null;S.propForm={name:'My Home',value:750000,mortgage:500000,rate:6.2,years:25,isOwner:true};render()">+ Add Property / Mortgage</button>`}
+
+      ${S.properties.length>0?`
+      <div class="sbox" style="margin-top:14px">
+        ${lbl("Property Portfolio Totals")}
+        <div class="g4" style="gap:10px;margin-top:6px">
+          ${[{l:"Total Value",v:fmt(C.propVal),c:t.ac},{l:"Total Debt",v:fmt(C.propDebt),c:t.red},{l:"Total Equity",v:fmt(C.propEq),c:t.grn},{l:"Monthly Repayments",v:fmt(C.propMoPay)+"/mo",c:t.amb}].map(({l,v,c})=>`<div class="stbox"><div style="font-family:monospace;font-size:13px;font-weight:600;color:${c}">${v}</div><div style="font-size:10px;color:${t.muted};margin-top:3px;text-transform:uppercase;letter-spacing:.06em">${l}</div></div>`).join("")}
+        </div>
+      </div>`:""}
+
+      <div class="sbox" style="margin-top:${S.properties.length>0?10:14}px">
+        ${lbl("💎 Total Net Worth")}
+        <div style="font-size:26px;font-weight:800;background:linear-gradient(90deg,${t.ac},${t.acB});-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:4px 0">${fmt(C.totalWealth)}</div>
+        <div style="font-size:11px;color:${t.muted}">Super ${fmt(S.superBal)} + Savings ${fmt(S.savingsBal)}${S.properties.length>0?` + Property equity ${fmt(C.propEq)}`:""}</div>
+      </div>
+    </div></div>
+
+    <div class="card"><div class="cbar ct"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center">
+        <div style="flex:1;min-width:180px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <span class="pill pl">AUS 🇦🇺</span>
+            <span style="font-size:13px;font-weight:700">Superannuation Guarantee</span>
+          </div>
+          <div style="font-size:12px;color:${t.muted};line-height:1.6">Employer contributes <strong style="color:${t.acC}">${(SG*100).toFixed(1)}%</strong> of salary into super (FY2024–25). Rising to 12% by 2025–26.</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div class="stbox"><div style="font-family:monospace;font-size:15px;font-weight:600;color:${t.ac}">${fmt(C.sgC)}/mo</div><div style="font-size:10px;color:${t.muted};margin-top:2px">Employer SG/mo</div></div>
+          <div class="stbox"><div style="font-family:monospace;font-size:15px;font-weight:600;color:${t.acB}">${fmt(C.sgC*12)}/yr</div><div style="font-size:10px;color:${t.muted};margin-top:2px">Annual SG</div></div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // ── TAB 1: Super & Goals ──────────────────────────────────────────────────
+  if(S.tab===1){
+    h+=`<div class="g2">
+    <div class="card"><div class="cbar ct"></div>
+      ${lbl("🎯 Retirement Goals")}
+      <div style="font-size:17px;font-weight:800;margin-bottom:18px">When & how do you want to retire?</div>
+      ${fP("Target Retirement Age",S.retireAge,"","years","Preservation age is 60 for most Australians born after 1964","retireAge")}
+      ${fP("Life Expectancy",S.lifespan,"","years","","lifespan")}
+      ${fP("Monthly Spending in Retirement",S.monthlySpend,"$","","ASFA comfortable: ~$51K/yr single","monthlySpend")}
+      <div class="g2" style="margin-top:4px">
+        <div class="stbox"><div style="font-size:22px;font-weight:800;color:${t.ac}">${C.yrs}</div><div style="font-size:10px;color:${t.muted};margin-top:2px;text-transform:uppercase;letter-spacing:.06em">Years to retire</div></div>
+        <div class="stbox"><div style="font-size:22px;font-weight:800;color:${t.acB}">${C.yrsRet}</div><div style="font-size:10px;color:${t.muted};margin-top:2px;text-transform:uppercase;letter-spacing:.06em">Years retired</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card"><div class="cbar cv"></div>
+        ${lbl("📈 Return Assumptions")}
+        <div style="font-size:17px;font-weight:800;margin-bottom:18px">Growth rates</div>
+        ${fP("Super Fund Return",S.superReturn,"","% p.a.","Balanced funds average ~7–9% long-term","superReturn")}
+        ${fP("Savings / ETF Return",S.savRet,"","% p.a.","","savRet")}
+        ${fP("Inflation",S.inflation,"","% p.a.","","inflation")}
+        <div class="sbox">${ir("Real return (super)",`${C.real.toFixed(1)}%`,t.ac,true)}</div>
+      </div>
+      <div class="card">
+        ${lbl("💡 Projection basis")}
+        <div style="font-size:12px;color:${t.muted};line-height:1.6">Uses <strong style="color:${t.text}">average of ${Object.keys(S.history).length} month${Object.keys(S.history).length!==1?"s":""}</strong> for income & savings. Property equity projected at 4% p.a. capital growth.</div>
+        <div class="sbox" style="margin-top:12px">
+          ${ir("Avg monthly savings",fmt(C.aSav),t.ac)}
+          ${ir("Avg super contributions",`${fmt(C.aSuperMo)}/mo`,t.acB)}
+          ${S.properties.length>0?ir("Proj. property equity at retire",fs(C.projPropEq),t.grn):""}
+        </div>
+      </div>
+    </div></div>`;
+  }
+
+  // ── TAB 2: This Month ─────────────────────────────────────────────────────
+  if(S.tab===2){
+    const isRec=!!S.history[curKey],isCur=curKey===todayKey,hasPrev=!!S.history[prevKey];
+    const{grossIncome:gi,expenses:ex,extraSuper:xs,extras,notes}=C.cd;
+    h+=`
+    <div class="card"><div class="cbar ct"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <div>${lbl("📅 Selected Month")}<div style="font-size:20px;font-weight:800">${ml(curKey)} ${isCur?`<span class="pill pt" style="font-size:10px;margin-left:8px">Current ✓</span>`:""}</div></div>
+        <div class="mnav">
+          <button class="btn bo2" onclick="nM(-1)">‹</button>
+          <select onchange="S.sel.m=+this.value;render()">${MN.map((m,i)=>`<option value="${i}"${i===S.sel.m?" selected":""}>${m}</option>`).join("")}</select>
+          <select onchange="S.sel.y=+this.value;render()">${Array.from({length:6},(_,i)=>now.getFullYear()-2+i).map(y=>`<option value="${y}"${y===S.sel.y?" selected":""}>${y}</option>`).join("")}</select>
+          <button class="btn bo2" style="color:${t.ac};font-size:11px" onclick="S.sel.y=${now.getFullYear()};S.sel.m=${now.getMonth()};render()">Today</button>
+          <button class="btn bo2" onclick="nM(1)">›</button>
+        </div>
+      </div>
+      ${!isRec&&hasPrev?`<div style="background:${t.acB}18;border:1px solid ${t.acB}40;border-radius:12px;padding:14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div><div style="font-size:13px;font-weight:700;margin-bottom:2px">📋 Copy from ${ml(prevKey)}?</div><div style="font-size:11px;color:${t.muted}">Start with last month's figures and adjust.</div></div>
+        <div style="display:flex;gap:8px"><button class="btn bg2" onclick="cpyLast()">Copy Last Month</button><button class="btn bo2" onclick="stFresh()">Start Fresh</button></div>
+      </div>`:""}
+      ${isRec?`<div style="display:flex;gap:8px"><span class="pill pg">✓ Data recorded</span>${isCur?`<span class="pill pt">📍 Today's month</span>`:""}</div>`:""}
+    </div>
+    <div class="g2">
+    <div>
+      <div class="card"><div class="cbar ct"></div>
+        ${lbl(`💸 ${ml(curKey)} — Income & Expenses`)}
+        ${fM("Gross Income This Month",gi,"$","","Your pre-tax income for the month","grossIncome")}
+        ${fM("Expenses This Month",ex,"$","","All spending — rent, food, fun, bills","expenses")}
+        <div class="sbox">
+          ${ir("Gross income",fmt(gi),t.grn)}
+          ${ir("Expenses",`−${fmt(ex)}`,t.red)}
+          ${ir("Available to invest",fmt(C.sur),C.sur>=0?t.ac:t.red,true,true)}
+        </div>
+      </div>
+      <div class="card"><div class="cbar cv"></div>
+        ${lbl("🏦 Super This Month")}
+        ${fM("Voluntary Extra Super (salary sacrifice)",xs,"$","/mo","Varies if your hours change or you opt in/out","extraSuper")}
+        <div class="sbox">
+          ${ir(`Employer SG (${(SG*100).toFixed(1)}%)`,`${fmt(C.sgC)}/mo`,t.acC)}
+          ${ir("Your voluntary extra",`${fmt(xs)}/mo`,t.ac)}
+          ${ir("Total to super",`${fmt(C.sgC+xs)}/mo`,"",true,true)}
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        ${lbl("➕ Extra Investing This Month")}
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <input type="text" id="en" placeholder="e.g. ETF top-up, freelance" value="${S.newEName.replace(/"/g,"&quot;")}" oninput="S.newEName=this.value" style="flex:1 1 100px;min-width:0;border:1px solid ${t.bdr};border-radius:8px;padding:9px 10px;font-size:13px;outline:none;background:${t.surf};color:${t.text}"/>
+          <input type="text" inputmode="decimal" id="ea" placeholder="$" value="${S.newEAmt}" oninput="S.newEAmt=this.value" onkeydown="if(event.key==='Enter')addE()" style="width:66px;border:1px solid ${t.bdr};border-radius:8px;padding:9px 8px;font-size:13px;outline:none;background:${t.surf};color:${t.text}"/>
+          <button class="btn bg2" onclick="addE()">+ Add</button>
+        </div>
+        ${extras.length===0?`<div style="font-size:12px;color:${t.muted};text-align:center;padding:8px 0">No extras this month 💪</div>`:extras.map((e,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ${t.bdr};border-radius:8px;margin-bottom:6px;background:${t.surf}"><span style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">${e.name}</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-family:monospace;font-size:12px;font-weight:600;color:${t.ac}">${fmt(e.amount)}</span><button onclick="rmE(${i})" style="background:none;border:none;color:${t.red};cursor:pointer;font-size:18px;padding:0;line-height:1">×</button></div></div>`).join("")}
+      </div>
+      <div class="card"><div class="cbar cl"></div>
+        ${lbl("📊 This Month Summary")}
+        <div style="text-align:center;padding:12px 0 16px">
+          <div style="font-size:10px;color:${t.muted};text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px">Investing outside super</div>
+          <div style="font-size:34px;font-weight:800;background:linear-gradient(90deg,${t.ac},${t.acB});-webkit-background-clip:text;-webkit-text-fill-color:transparent">${fmt(C.ts)}</div>
+        </div>
+        <div class="sbox">
+          ${ir("Surplus from income",fmt(C.sur),t.ac)}
+          ${extras.map(e=>ir(e.name,fmt(e.amount),t.muted)).join("")}
+          ${ir("Total invested",fmt(C.ts),"",true,true)}
+        </div>
+      </div>
+      <div class="card">
+        ${lbl(`📝 Notes for ${ml(curKey)}`)}
+        <textarea onchange="uNote(this.value)">${notes||""}</textarea>
+      </div>
+    </div></div>`;
+  }
+
+  // ── TAB 3: History ────────────────────────────────────────────────────────
+  if(S.tab===3){
+    h+=`<div class="card"><div class="cbar cv"></div>
+      ${lbl("📅 Monthly History")}
+      <div style="font-size:17px;font-weight:800;margin-bottom:4px">All recorded months</div>
+      <div style="font-size:12px;color:${t.muted};margin-bottom:18px">${hKeys.length} month${hKeys.length!==1?"s":""} recorded · Click any row to edit</div>
+      ${hKeys.length===0?`<div style="text-align:center;padding:32px 0;color:${t.muted}">No months yet — go to "This Month" to start.</div>`:""}
+      ${hKeys.map(k=>{
+        const d=S.history[k];
+        const sav=Math.max(0,(d.grossIncome||0)-(d.expenses||0))+(d.extras||[]).reduce((a,e)=>a+e.amount,0);
+        const isT=k===todayKey,isE=S.editKey===k;
+        return`<div class="hrow2${isT||isE?" isopen":""}" onclick="togEdit('${k}')" style="${isT?`border-color:${t.ac}50`:isE?`border-color:${t.acB}50`:""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${ml(k)} ${isT?`<span class="pill pt">Current</span>`:""}</div>
+              <div style="font-size:11px;color:${t.muted};margin-top:2px">Income ${fmt(d.grossIncome||0)} · Expenses ${fmt(d.expenses||0)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+              <div style="text-align:right">
+                <div style="font-family:monospace;font-size:14px;font-weight:600;color:${sav>0?t.ac:t.red}">${fmt(sav)}</div>
+                <div style="font-size:10px;color:${t.muted}">invested</div>
+              </div>
+              <div style="font-size:16px;color:${t.muted};transition:transform .2s;transform:${isE?"rotate(180deg)":"none"}">⌄</div>
+            </div>
+          </div>
+          ${d.notes?`<div style="margin-top:8px;font-size:11px;color:${t.muted};font-style:italic;border-top:1px solid ${t.bdr};padding-top:8px">"${d.notes}"</div>`:""}
+        </div>
+        ${isE?`<div class="hep">
+          <div class="g3">
+            ${fH("Gross Income",d.grossIncome||0,"$","",k,"grossIncome")}
+            ${fH("Expenses",d.expenses||0,"$","",k,"expenses")}
+            ${fH("Extra Super",d.extraSuper||0,"$","/mo",k,"extraSuper")}
+          </div>
+          ${lbl("Notes")}
+          <textarea style="margin-bottom:12px" onchange="uH('${k}','notes',this.value)">${d.notes||""}</textarea>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button class="btn bdel" onclick="delM('${k}')">Delete</button>
+            <button class="btn bg2" onclick="S.editKey=null;render()">Done</button>
+          </div>
+        </div>`:""}`}).join("")}
+    </div>`;
+    if(C.trend.length>=2){
+      h+=`<div class="card"><div class="cbar ct"></div>
+        ${lbl("📈 Monthly Trends")}
+        <div style="font-size:13px;font-weight:600;margin-bottom:12px">Income, expenses & savings over time</div>
+        <div class="cw">${svgLine(C.trend,700,200,[{k:"income",c:t.acC,fill:false},{k:"expenses",c:t.red,fill:false},{k:"savings",c:t.ac,fill:true}])}</div>
+        <div style="display:flex;gap:16px;margin-top:8px;font-size:11px">
+          <span style="color:${t.acC}">● Income</span><span style="color:${t.red}">● Expenses</span><span style="color:${t.ac}">● Invested</span>
+        </div>
+      </div>`;
+    }
+  }
+
+  // ── TAB 4: Dashboard ──────────────────────────────────────────────────────
+  if(S.tab===4){
+    const{grossIncome:gi,expenses:ex}=C.cd;
+    const W=700,H=250,pad=44,pw=W-50,ph=H-32;
+    const maxV=Math.max(...C.chart.map(d=>d.sup+d.sav),C.req,1)*1.08;
+    const ri=C.chart.findIndex(d=>d.age>=S.retireAge);
+    const reqY=H-32-Math.min(C.req/maxV,1)*ph;
+
+    const statCards=[
+      {l:"Projected Total",v:fs(C.projTotal),sub:`at age ${S.retireAge}`,c:t.ac,glow:1},
+      {l:"Super Pot",v:fs(C.projSuper),sub:"from super fund",c:t.acB},
+      {l:"Savings Pot",v:fs(C.projSav),sub:"outside super",c:S.dark?t.acC:t.acB},
+      {l:C.onTrack?"Surplus 🎉":"Shortfall",v:fs(Math.abs(C.projTotal-C.req)),sub:C.onTrack?"above target":"below target",c:sc},
+    ];
+    if(S.properties.length>0) statCards.push({l:"Property Equity at Retire",v:fs(C.projPropEq),sub:"4% p.a. growth assumed",c:t.grn});
+
+    h+=`<div class="g4" style="margin-bottom:16px">
+      ${statCards.map(({l,v,sub,c,glow})=>`<div class="card" style="margin-bottom:0;${glow?`border-color:${c}50`:""}">
+        ${glow?`<div class="cbar ct"></div>`:""}
+        <div style="font-size:10px;color:${t.muted};text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px">${l}</div>
+        <div style="font-family:monospace;font-size:clamp(13px,2.5vw,20px);font-weight:600;color:${c}">${v}</div>
+        <div style="font-size:10px;color:${t.muted};margin-top:4px">${sub}</div>
+      </div>`).join("")}
+    </div>
+
+    <div class="card" style="margin-bottom:14px"><div class="cbar ct"></div>
+      ${lbl("📈 Portfolio Projection")}
+      <div style="font-size:11px;color:${t.muted};margin-bottom:14px">Based on ${Object.keys(S.history).length}-month avg · violet = super, teal = savings</div>
+      <div class="cw">
+        ${(()=>{
+          let o="";
+          for(let i=0;i<=4;i++){const y=H-32-(i/4)*ph;o+=`<line x1="${pad}" y1="${y}" x2="${W}" y2="${y}" stroke="${t.cg}" stroke-width="0.5"/><text x="${pad-3}" y="${y+4}" text-anchor="end" font-size="8" fill="${t.muted}">${fs(maxV*i/4)}</text>`;}
+          const step=Math.ceil(C.chart.length/7);
+          C.chart.forEach((d,i)=>{if(i%step===0){const x=pad+i*pw/(C.chart.length-1||1);o+=`<text x="${x}" y="${H-8}" text-anchor="middle" font-size="8" fill="${t.muted}">${d.age}</text>`;}});
+          ["sup","sav"].forEach((k,ki)=>{
+            const c=ki===0?t.acB:t.ac;
+            const pts=C.chart.map((d,i)=>{const x=pad+i*pw/(C.chart.length-1||1);const v=ki===0?d.sup:d.sup+d.sav;return`${x},${H-32-Math.min(v/maxV,1)*ph}`;});
+            o+=`<polygon points="${pad},${H-32} ${pts.join(" ")} ${pad+pw},${H-32}" fill="${c}" opacity="0.18"/>`;
+            o+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="2"/>`;
+          });
+          o+=`<line x1="${pad}" y1="${reqY}" x2="${W}" y2="${reqY}" stroke="${t.red}" stroke-width="1.5" stroke-dasharray="5 3"/><text x="${W-4}" y="${reqY-4}" text-anchor="end" font-size="8" fill="${t.red}">Target</text>`;
+          if(ri>=0){const rx=pad+ri*pw/(C.chart.length-1||1);o+=`<line x1="${rx}" y1="0" x2="${rx}" y2="${H-30}" stroke="${t.ac}" stroke-width="1" stroke-dasharray="4 4"/><text x="${rx+3}" y="12" font-size="8" fill="${t.ac}">Retire</text>`;}
+          return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${o}</svg>`;
+        })()}
+      </div>
+      <div style="display:flex;gap:16px;margin-top:8px;font-size:11px">
+        <span style="color:${t.acB}">● Super</span><span style="color:${t.ac}">● Savings</span><span style="color:${t.red}">— Target</span>
+      </div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        ${lbl("💸 This Month's Cash Flow")}
+        <div style="font-size:11px;color:${t.muted};margin-bottom:10px">${ml(mk(S.sel.y,S.sel.m))}</div>
+        ${(()=>{
+          const vals=[{l:"Income",v:gi,c:S.dark?t.acC:t.acB},{l:"Expenses",v:ex,c:t.dim},{l:"Investing",v:C.ts,c:t.ac}];
+          const mxV=Math.max(...vals.map(x=>x.v),1);
+          const W2=380,H2=140,bw=55,gap2=38,sx=30;
+          let o="";
+          vals.forEach(({l,v,c},i)=>{const bh=Math.max(2,Math.round((v/mxV)*(H2-36)));const x=sx+i*(bw+gap2),y=H2-26-bh;o+=`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="${c}"/><text x="${x+bw/2}" y="${H2-8}" text-anchor="middle" font-size="9" fill="${t.muted}">${l}</text><text x="${x+bw/2}" y="${y-4}" text-anchor="middle" font-size="9" fill="${c}">${fs(v)}</text>`;});
+          return`<div class="cw"><svg viewBox="0 0 ${W2} ${H2}" style="width:100%;height:auto">${o}</svg></div>`;
+        })()}
+      </div>
+      <div class="card"><div class="cbar cv"></div>
+        ${lbl("🏁 Retirement Readiness")}
+        <div style="margin-bottom:18px">
+          ${pbar("Portfolio Funded",Math.min(100,C.funded*100),sc)}
+          ${pbar("Savings Rate",gi>0?Math.min(100,C.ts/gi*100):0,t.ac)}
+          ${pbar("Super on Track",Math.min(100,C.projSuper/(C.req*0.7)*100),t.acB)}
+          ${S.properties.length>0&&C.propVal>0?pbar("Property LVR (lower = better)",Math.min(100,C.propDebt/C.propVal*100),C.propDebt/C.propVal<.8?t.grn:t.red):""}
+        </div>
+        <div class="sbox">
+          ${lbl("Key Numbers")}
+          ${ir("Retire in",`${C.yrs}yr (${now.getFullYear()+C.yrs})`)}
+          ${ir("Monthly spend target",fmt(S.monthlySpend))}
+          ${ir("Required nest egg",fs(C.req),t.ac)}
+          ${ir("Months logged",Object.keys(S.history).length,t.acB)}
+          ${S.properties.length>0?ir("Current property equity",fmt(C.propEq),t.grn):""}
+        </div>
+        ${C.extraNeeded>0?`<div style="margin-top:12px;background:${t.red}14;border:1px solid ${t.red}40;border-radius:10px;padding:12px">
+          <div style="font-size:10px;color:${t.red};text-transform:uppercase;margin-bottom:4px">⚠️ Gap to close</div>
+          <div style="font-family:monospace;font-size:18px;font-weight:600;color:${t.red}">${fmt(C.extraNeeded)}/mo extra</div>
+        </div>`:""}
+      </div>
+    </div>`;
+  }
+
+  // PWA install banner
+  if(_deferredInstall){
+    h+=`<div style="max-width:1100px;margin:0 auto 0;padding:0 16px 12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:${t.acB}18;border:1px solid ${t.acB}40;border-radius:14px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="font-size:22px">📲</div>
+          <div>
+            <div style="font-size:13px;font-weight:700">Install Super Planner</div>
+            <div style="font-size:11px;color:${t.muted}">Add to home screen for quick access & offline use</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn bo2" style="font-size:11px;padding:7px 12px" onclick="_deferredInstall=null;render()">Not now</button>
+          <button class="btn bg2" style="font-size:11px;padding:7px 14px" onclick="installPWA()">Install App</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  h+=`</div>
+  <div class="fnav">
+    <button class="btn bo2" onclick="setTab(Math.max(0,S.tab-1))" style="${S.tab===0?"opacity:.3;cursor:default":""}">←</button>
+    <div class="dots">${[0,1,2,3,4].map(i=>`<div class="dot" onclick="setTab(${i})" style="width:${i===S.tab?20:6}px;background:${i===S.tab?t.ac:t.dim}"></div>`).join("")}</div>
+    <button class="btn${S.tab===4?" bo2":" bg2"}" onclick="setTab(Math.min(4,S.tab+1))" style="${S.tab===4?"opacity:.3;cursor:default":""}">→</button>
+  </div>`;
+
+  document.getElementById("app").innerHTML=h;
+}
+
+function installPWA(){ if(_deferredInstall){ _deferredInstall.prompt(); _deferredInstall.userChoice.then(()=>{_deferredInstall=null;render();}); } }
+function setTab(i){S.tab=i;render();}
+function nM(d){let m=S.sel.m+d,y=S.sel.y;if(m<0){m=11;y--;}else if(m>11){m=0;y++;}S.sel.y=y;S.sel.m=m;render();}
+function uM(key,val){const k=mk(S.sel.y,S.sel.m);if(!S.history[k])S.history[k]=defM();S.history[k][key]=val;saveH();render();}
+function uNote(val){const k=mk(S.sel.y,S.sel.m);if(!S.history[k])S.history[k]=defM();S.history[k].notes=val;saveH();}
+function addE(){const k=mk(S.sel.y,S.sel.m),n=S.newEName,a=parseFloat(S.newEAmt);if(n&&a>0){if(!S.history[k])S.history[k]=defM();S.history[k].extras=[...(S.history[k].extras||[]),{name:n,amount:a}];S.newEName="";S.newEAmt="";saveH();render();}}
+function rmE(i){const k=mk(S.sel.y,S.sel.m);S.history[k].extras=S.history[k].extras.filter((_,idx)=>idx!==i);saveH();render();}
+function cpyLast(){const ck=mk(S.sel.y,S.sel.m);let m=S.sel.m-1,y=S.sel.y;if(m<0){m=11;y--;}const pk=mk(y,m);if(S.history[pk]){S.history[ck]={...S.history[pk],notes:""};saveH();render();}}
+function stFresh(){const k=mk(S.sel.y,S.sel.m);S.history[k]=defM();saveH();render();}
+function togEdit(k){S.editKey=S.editKey===k?null:k;render();}
+function uH(k,f,v){S.history[k][f]=v;saveH();render();}
+function delM(k){if(confirm(`Delete ${ml(k)}?`)){delete S.history[k];S.editKey=null;saveH();render();}}
+
+render();
+</script>
+</body>
+</html>
